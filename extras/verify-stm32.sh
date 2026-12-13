@@ -7,7 +7,7 @@ for target in GenF1:pnum=BLUEPILL_F103C8 Nucleo_64:pnum=NUCLEO_F103RB \
               Nucleo_64:pnum=NUCLEO_F446RE Nucleo_64:pnum=NUCLEO_G474RE \
               Nucleo_64:pnum=NUCLEO_L476RG Nucleo_144:pnum=NUCLEO_H743ZI
 do
-    for sketch in PlatformSmoke MotorPwm
+    for sketch in PlatformSmoke MotorPwm ServoAndMotor
     do
         echo "Building $sketch for $target"
         arduino-cli compile --fqbn "STMicroelectronics:stm32:$target" \

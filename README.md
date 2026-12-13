@@ -50,7 +50,7 @@
 | ArduinoNRF nRF52 | 8 | 10-bit | ✅ |
 | Adafruit / nRF52 DK | 6 | 10-bit | ✅ |
 | RP2040 / RP2350 | 8 | 10-bit | ✅ |
-| STM32 | 6 | 10-bit | ✅ |
+| STM32duino | 6 | 16-bit compare input (effective resolution varies with clock) | ✅ |
 | AVR (UNO/Nano) | 6 | 8-bit (ISR) | ✅ |
 | AVR (Mega) | 12 | 8-bit (ISR) | ✅ |
 | UNO R4 Minima / WiFi | 8 | 10-bit | ✅ |
@@ -74,7 +74,7 @@
 | ArduinoNRF nRF52 | 4 | 20 kHz | 10-bit | ✅ (per-pin frequency groups) |
 | Adafruit / nRF52 DK | 2 | 20 kHz | 10-bit | ❌ (shared frequency) |
 | RP2040 / RP2350 | 2 | 20 kHz | 10-bit | ❌ (shared frequency) |
-| STM32 | 2 | 20 kHz | 10-bit | ❌ (shared frequency) |
+| STM32duino | 2 | 20 kHz | 10-bit | Yes, with separate timers |
 | AVR | — | — | — | ❌ (servo only) |
 | UNO R4 / UNO Q / Mbed | — | — | — | ❌ (servo only) |
 
@@ -432,8 +432,8 @@ RoboServo uses PWM at 50Hz by default. Conflicts may occur if `analogWrite()` us
 
 **nRF52 / RP2040 / STM32 Notes:**
 - ArduinoNRF boards use per-pin frequency groups via `nrfPwmSetPinFrequency`
-- Adafruit nRF52, RP2040, and STM32 cores share a single PWM frequency per sketch
-- RoboServo sets frequency on `attach()`; avoid mixing different frequencies
+- Adafruit nRF52 and RP2040 use one shared frequency in this backend. STM32duino shares frequency within each timer.
+- RoboServo sets frequency on `attach()`. Choose different timers for different frequencies.
 - **RoboMotor on shared-frequency cores** is limited to 2 outputs and cannot mix 50Hz servo with 20kHz motor
 
 **AVR Notes:**
@@ -517,7 +517,7 @@ formats. A second channel on the same timer must use the same frequency.
 An occupied timer or channel returns an invalid attachment. Avoid reassigning
 the same timer with analogWrite, tone or another library while attached.
 On Blue Pill F103C8 test PA8 (TIM1_CH1) at 50 Hz with 1000, 1500 and 2000 us
-pulses. Verify independent motor PWM on a separate timer and reattach after detach.
+pulses. In ServoAndMotor, PA6 uses TIM3_CH1 on Blue Pill. Check the variant pin map on other boards. Test unloaded with a logic analyzer first, then verify detach and reattach.
 
 The UNO Q counter backend accepts 50 Hz. Zephyr boards without that counter
 can use the core PWM device-tree mapping when present (VENTUNO Q, core 1.1.0).

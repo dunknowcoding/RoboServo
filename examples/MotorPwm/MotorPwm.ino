@@ -4,13 +4,18 @@
  * Drives a motor enable / PWM input at 20kHz duty cycle.
  * Suitable for TB6612FNG, L298N enable pins, or similar drivers.
  *
- * Wiring: Motor PWM -> GPIO 14, driver logic per module datasheet
+ * Wiring: Motor PWM -> PA6 on STM32duino, GPIO 14 otherwise, driver logic per module datasheet
  */
 
 #include <RoboMotor.h>
 
 RoboMotor motor;
+#if defined(ARDUINO_ARCH_STM32)
+// Blue Pill and Nucleo examples. Verify TIM assignments on other variants.
+const int MOTOR_PIN = PA6;  // TIM3_CH1
+#else
 const int MOTOR_PIN = 14;
+#endif
 
 void setup() {
     Serial.begin(115200);

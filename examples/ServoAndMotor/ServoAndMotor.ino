@@ -1,8 +1,8 @@
 /**
  * ServoAndMotor.ino - Low-speed servo and high-speed motor on the same board
  *
- * Demonstrates timer isolation: 50Hz servo + 20kHz motor PWM coexist on ESP32.
- * Servo: GPIO 13, Motor enable: GPIO 14
+ * Demonstrates timer isolation: 50Hz servo + 20kHz motor PWM coexist on ESP32 and STM32duino.
+ * STM32duino: servo PA8, motor enable PA6. ESP32: GPIO 13 and GPIO 14.
  *
  * Note: ESP8266 cannot mix 50Hz and 20kHz — use RoboServo or RoboMotor alone.
  */
@@ -12,8 +12,14 @@
 
 RoboServo servo;
 RoboMotor motor;
+#if defined(ARDUINO_ARCH_STM32)
+// Blue Pill and Nucleo examples. Verify TIM assignments on other variants.
+const int SERVO_PIN = PA8;  // TIM1_CH1
+const int MOTOR_PIN = PA6;  // TIM3_CH1
+#else
 const int SERVO_PIN = 13;
 const int MOTOR_PIN = 14;
+#endif
 
 void setup() {
     Serial.begin(115200);
