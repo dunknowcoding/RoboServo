@@ -113,6 +113,11 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
     // Detach if already attached to different pin
     if (_attached) {
         if (_pin == pin) {
+#if defined(ROBOSERVO_PLATFORM_STM32)
+            frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
+            setFrequency(frequency);
+            if (_frequency != frequency) return ROBOSERVO_INVALID_SERVO;
+#endif
             _minPulseUs = minPulseUs;
             _maxPulseUs = maxPulseUs;
             _servoType = servoType;
@@ -166,6 +171,9 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
 #endif
     
     _attached = true;
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    _released = false;
+#endif
     _currentPulseUs = ROBOSERVO_DEFAULT_CENTER_PULSE_US;
     uint32_t duty = microsecondsToTicks(_currentPulseUs);
     
@@ -226,6 +234,9 @@ void RoboServo::writeMicroseconds(int pulseUs) {
     
     pulseUs = RoboServoUtils::constrainValue(pulseUs, _minPulseUs, _maxPulseUs);
     _currentPulseUs = pulseUs;
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    _released = false;
+#endif
     uint32_t duty = microsecondsToTicks(pulseUs);
     
 #if defined(ROBOSERVO_USE_HW_BACKEND)
@@ -275,7 +286,7 @@ void RoboServo::setFrequency(int frequency) {
 
 #if defined(ROBOSERVO_PLATFORM_STM32)
     if (_attached) {
-        const uint32_t duty = RoboPwmBackend::microsecondsToTicks(
+        const uint32_t duty = _released ? 0 : RoboPwmBackend::microsecondsToTicks(
             _currentPulseUs, frequency, ROBOSERVO_PWM_RESOLUTION);
         if (!RoboPwmBackend::retuneStm32Pin(_pin, frequency, duty)) return;
     }
@@ -306,6 +317,9 @@ void RoboServo::stop() {
 
 void RoboServo::release() {
     if (!_attached) return;
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    _released = true;
+#endif
 #if defined(ROBOSERVO_USE_HW_BACKEND)
     RoboPwmBackend::writeDuty(_pin, _channel, 0, ROBOPWM_DOMAIN_SERVO);
 #elif defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3

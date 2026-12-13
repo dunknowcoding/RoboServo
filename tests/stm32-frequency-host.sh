@@ -65,6 +65,12 @@ int main() {
     const auto oldDuty=timers[0].duty[1];
     const auto peerDuty=timers[0].duty[2];
     const auto writes0=timers[0].writes, writes1=timers[1].writes;
+    // Reattaching the same pin must respect the shared timer as well.
+    assert(m.attach(6,21000)==ROBOMOTOR_INVALID);
+    assert(m.attach(6,20000,12)==ROBOMOTOR_INVALID);
+    assert(m.getResolution()==ROBOMOTOR_PWM_RESOLUTION);
+    assert(a.attach(8,600,2300,SERVO_TYPE_180,60)==ROBOSERVO_INVALID_SERVO);
+    assert(a.getMinPulse()==500 && a.getMaxPulse()==2500);
     a.setFrequency(60);
     m.setFrequency(21000);
     assert(a.attached() && a.getFrequency()==50 && a.getChannel()==ch);
@@ -96,6 +102,19 @@ int main() {
     assert(timers[1].active[1] && timers[1].freq==21000 && timers[1].duty[1]==517);
     assert(timers[0].writes==after0);
     assert(pinModeCalls[6]==0);
+    assert(m.attach(6,22000)!=ROBOMOTOR_INVALID);
+    assert(m.getFrequency()==22000 && timers[1].freq==22000 && timers[1].duty[1]==517);
+    b.detach();
+    a.release();
+    assert(timers[0].duty[1]==0);
+    assert(a.attach(8,500,2500,SERVO_TYPE_180,70)==ch);
+    assert(timers[0].freq==70 && a.getFrequency()==70 && timers[0].duty[1]==0);
+    a.setFrequency(80);
+    assert(timers[0].freq==80 && timers[0].duty[1]==0);
+    a.writeMicroseconds(1200);
+    assert(timers[0].duty[1]==RoboPwmBackend::microsecondsToTicks(1200,80,ROBOSERVO_PWM_RESOLUTION));
+    a.setFrequency(50);
+    assert(timers[0].duty[1]==RoboPwmBackend::microsecondsToTicks(1200,50,ROBOSERVO_PWM_RESOLUTION));
 }
 CPP
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -DARDUINO_ARCH_STM32 -I"$d" -I"$repo/src" \

@@ -518,8 +518,11 @@ An occupied timer or channel returns an invalid attachment. If another
 RoboServo or RoboMotor output shares the timer, `setFrequency()` leaves the
 original frequency and PWM unchanged; use `getFrequency()` to verify a change.
 A successful change preserves the servo pulse or motor raw duty and restarts
-the timer cycle. Avoid reassigning
-the same timer with analogWrite, tone or another library while attached.
+the timer cycle. A released servo stays silent until the next write.
+On STM32, repeating `attach()` on the same pin also checks the requested
+frequency. A conflict returns an invalid attachment and preserves the
+existing output. Detach first to change a motor's compare resolution.
+Avoid reassigning the same timer with analogWrite, tone or another library while attached.
 On Blue Pill F103C8 test PA8 (TIM1_CH1) at 50 Hz with 1000, 1500 and 2000 us
 pulses. In ServoAndMotor, PA6 uses TIM3_CH1 on Blue Pill. Check the variant pin map on other boards. Test unloaded with a logic analyzer first, then verify detach and reattach.
 

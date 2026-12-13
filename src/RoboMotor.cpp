@@ -84,10 +84,22 @@ uint8_t RoboMotor::attach(int pin, int frequency, uint8_t resolution) {
     (void)resolution;
     return ROBOMOTOR_INVALID;
 #else
+    if (frequency < ROBOMOTOR_MIN_FREQUENCY) frequency = ROBOMOTOR_MIN_FREQUENCY;
+    else if (frequency > ROBOMOTOR_MAX_FREQUENCY) frequency = ROBOMOTOR_MAX_FREQUENCY;
+    if (resolution < 8) resolution = 8;
+    else if (resolution > 14) resolution = 14;
+
     if (_attached) {
         if (_pin == pin) {
+#if defined(ROBOMOTOR_PLATFORM_STM32)
+            // The timer's compare format is fixed for the lifetime of this output.
+            if (resolution != _resolution) return ROBOMOTOR_INVALID;
+            setFrequency(frequency);
+            if (_frequency != frequency) return ROBOMOTOR_INVALID;
+#else
             _frequency = frequency;
             _resolution = resolution;
+#endif
             return _slot;
         }
         detach();
@@ -96,12 +108,8 @@ uint8_t RoboMotor::attach(int pin, int frequency, uint8_t resolution) {
     if (pin < 0 || !RoboPwmBackend::isValidPwmPin(pin)) return ROBOMOTOR_INVALID;
     if (RoboPwmBackend::isPinInUse(pin)) return ROBOMOTOR_INVALID;
 
-    if (frequency < ROBOMOTOR_MIN_FREQUENCY) frequency = ROBOMOTOR_MIN_FREQUENCY;
-    else if (frequency > ROBOMOTOR_MAX_FREQUENCY) frequency = ROBOMOTOR_MAX_FREQUENCY;
     _frequency = frequency;
 
-    if (resolution < 8) resolution = 8;
-    else if (resolution > 14) resolution = 14;
     _resolution = resolution;
 
     _slot = allocateSlot();

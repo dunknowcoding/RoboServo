@@ -236,6 +236,9 @@ private:
     int _maxAngle;
     int _frequency;
     bool _attached;
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    bool _released = false;
+#endif
 
     uint32_t microsecondsToTicks(int us) const;
     static uint8_t allocateChannel();
