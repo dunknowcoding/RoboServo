@@ -20,7 +20,9 @@ void setup() {
     }
     group.writeAll(90);
     
-    Serial.printf("Group created with %d servos\n", group.count());
+    Serial.print(F("Group created with "));
+    Serial.print(group.count());
+    Serial.print(F(" servos\n"));
 }
 
 void loop() {

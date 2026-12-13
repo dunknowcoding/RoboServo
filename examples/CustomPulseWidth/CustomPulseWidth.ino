@@ -22,7 +22,11 @@ void setup() {
     servo.write(90);
     
     Serial.println("Pulse calibration tool");
-    Serial.printf("Current: %d-%d us\n", minPulse, maxPulse);
+    Serial.print(F("Current: "));
+    Serial.print(minPulse);
+    Serial.print(F("-"));
+    Serial.print(maxPulse);
+    Serial.print(F(" us\n"));
 }
 
 void loop() {
@@ -39,8 +43,13 @@ void loop() {
             case '1': servo.write(180); Serial.println("-> 180°"); break;
             case 's': sweepTest(); break;
             case 'p': 
-                Serial.printf("Min: %dus, Max: %dus, Pos: %d°\n", 
-                    servo.getMinPulse(), servo.getMaxPulse(), servo.read());
+                Serial.print(F("Min: "));
+                Serial.print(servo.getMinPulse());
+                Serial.print(F("us, Max: "));
+                Serial.print(servo.getMaxPulse());
+                Serial.print(F("us, Pos: "));
+                Serial.print(servo.read());
+                Serial.print(F("°\n"));
                 break;
         }
     }
@@ -50,7 +59,11 @@ void updatePulse() {
     minPulse = constrain(minPulse, 200, 1500);
     maxPulse = constrain(maxPulse, 1500, 3000);
     servo.setPulseLimits(minPulse, maxPulse);
-    Serial.printf("Pulse: %d-%d us\n", minPulse, maxPulse);
+    Serial.print(F("Pulse: "));
+    Serial.print(minPulse);
+    Serial.print(F("-"));
+    Serial.print(maxPulse);
+    Serial.print(F(" us\n"));
 }
 
 void sweepTest() {

@@ -20,7 +20,9 @@ void setup() {
         while (1) delay(1000);
     }
 
-    Serial.printf("Motor attached at %d Hz\n", motor.getFrequency());
+    Serial.print(F("Motor attached at "));
+    Serial.print(motor.getFrequency());
+    Serial.print(F(" Hz\n"));
     motor.stop();
     delay(500);
 }

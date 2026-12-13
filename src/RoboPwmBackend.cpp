@@ -5,7 +5,7 @@
  * ESP32: Uses LEDC peripheral for PWM
  * ESP8266: Uses analogWrite with custom frequency
  * ArduinoNRF nRF52: Uses nrfPwmSetPinFrequency + analogWrite (per-pin frequency groups)
- * Generic nRF52 / RP2040 / STM32: Uses analogWrite with shared frequency
+ * Generic nRF52 / RP2040: Uses analogWrite with shared frequency
  * AVR: Timer1 ISR pulse scheduler (RoboAvrBackend)
  * Renesas UNO R4: FSP PWM with microsecond period (RoboRenesasBackend)
  * Mbed: 20 ms Ticker frame (RoboMbedBackend)
@@ -38,21 +38,22 @@
 // Shared Pin Registry
 // =============================================================================
 
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    #include "RoboStm32.h"
+#endif
 static uint64_t _usedPinMask = 0;
 
 #if defined(ROBOSERVO_PLATFORM_ESP8266) \
  || defined(ROBOSERVO_PLATFORM_NRF52_GENERIC) \
  || defined(ROBOSERVO_PLATFORM_NRF53_GENERIC) \
- || defined(ROBOSERVO_PLATFORM_RP2040) \
- || defined(ROBOSERVO_PLATFORM_STM32)
+ || defined(ROBOSERVO_PLATFORM_RP2040)
 static int _analogGlobalFreq = 0;
 #endif
 
 #if defined(ROBOSERVO_PLATFORM_ESP8266) \
  || defined(ROBOSERVO_PLATFORM_NRF52_GENERIC) \
  || defined(ROBOSERVO_PLATFORM_NRF53_GENERIC) \
- || defined(ROBOSERVO_PLATFORM_RP2040) \
- || defined(ROBOSERVO_PLATFORM_STM32)
+ || defined(ROBOSERVO_PLATFORM_RP2040)
 namespace {
 
 bool setAnalogFrequency(int frequency) {
@@ -78,14 +79,15 @@ namespace RoboPwmBackend {
 bool isValidPwmPin(int pin) {
     if (pin < 0) return false;
 
-#if defined(ROBOSERVO_PLATFORM_ESP8266)
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    return digitalPinHasPWM(pin);
+#elif defined(ROBOSERVO_PLATFORM_ESP8266)
     return (pin >= 0 && pin <= 5) || (pin >= 12 && pin <= 16);
 #elif defined(ROBOSERVO_PLATFORM_NRF52_ARDUINONRF)
     return nrfDigitalPinHasPwm((uint8_t)pin);
 #elif defined(ROBOSERVO_PLATFORM_NRF52_GENERIC) \
    || defined(ROBOSERVO_PLATFORM_NRF53_GENERIC) \
-   || defined(ROBOSERVO_PLATFORM_RP2040) \
-   || defined(ROBOSERVO_PLATFORM_STM32)
+   || defined(ROBOSERVO_PLATFORM_RP2040)
     #ifdef digitalPinHasPWM
     return digitalPinHasPWM(pin);
     #else
@@ -120,6 +122,9 @@ bool isValidPwmPin(int pin) {
 }
 
 bool isPinInUse(int pin) {
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    if (stmOutput(pin)) return true;
+#endif
     if (pin < 0 || pin >= 64) return false;
     return (_usedPinMask & (1ULL << pin)) != 0;
 }
@@ -133,7 +138,10 @@ void markPinFree(int pin) {
 }
 
 bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, RoboPwmDomain domain) {
-#if defined(ROBOSERVO_PLATFORM_AVR)
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    (void)hwChannel; (void)domain;
+    return stmAttach(pin, frequency, resolution);
+#elif defined(ROBOSERVO_PLATFORM_AVR)
     (void)resolution;
     return RoboAvrBackend::attachChannel(hwChannel, pin, frequency, domain);
 #elif defined(ROBOSERVO_PLATFORM_RENESAS)
@@ -148,8 +156,7 @@ bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, Ro
 #elif defined(ROBOSERVO_PLATFORM_ESP8266) \
  || defined(ROBOSERVO_PLATFORM_NRF52_GENERIC) \
  || defined(ROBOSERVO_PLATFORM_NRF53_GENERIC) \
- || defined(ROBOSERVO_PLATFORM_RP2040) \
- || defined(ROBOSERVO_PLATFORM_STM32)
+ || defined(ROBOSERVO_PLATFORM_RP2040)
     (void)hwChannel;
     (void)domain;
     (void)resolution;
@@ -187,7 +194,10 @@ bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, Ro
 }
 
 void detachPin(int pin, uint8_t hwChannel, RoboPwmDomain domain) {
-#if defined(ROBOSERVO_PLATFORM_AVR)
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    (void)hwChannel; (void)domain;
+    stmDetach(pin);
+#elif defined(ROBOSERVO_PLATFORM_AVR)
     (void)pin;
     (void)domain;
     RoboAvrBackend::detachChannel(hwChannel);
@@ -221,7 +231,12 @@ void detachPin(int pin, uint8_t hwChannel, RoboPwmDomain domain) {
 }
 
 void writeDuty(int pin, uint8_t hwChannel, uint32_t duty, RoboPwmDomain domain) {
-#if defined(ROBOSERVO_PLATFORM_AVR)
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    (void)hwChannel; (void)domain;
+    if (auto* out = stmOutput(pin)) {
+        out->timer->setCaptureCompare(out->channel, duty, out->format);
+    }
+#elif defined(ROBOSERVO_PLATFORM_AVR)
     (void)pin;
     (void)domain;
     RoboAvrBackend::writeDuty(hwChannel, duty, 0, ROBOSERVO_PWM_RESOLUTION);

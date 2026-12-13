@@ -19,7 +19,9 @@ void setup() {
     }
     group.stopAll();
 
-    Serial.printf("Motor group created with %d motors\n", group.count());
+    Serial.print(F("Motor group created with "));
+    Serial.print(group.count());
+    Serial.print(F(" motors\n"));
 }
 
 void loop() {

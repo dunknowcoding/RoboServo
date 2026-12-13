@@ -19,7 +19,7 @@ int fadeDir = 5;
 void setup() {
     Serial.begin(115200);
     
-#if defined(ESP8266)
+#if !defined(ESP32) || !defined(ESP_ARDUINO_VERSION_MAJOR) || ESP_ARDUINO_VERSION_MAJOR < 3
     // ESP8266: initialize LED PWM before servo attach (shared timer)
     analogWrite(LED_PIN, 0);
 #else
@@ -46,7 +46,7 @@ void loop() {
     // Fade LED
     brightness += fadeDir;
     if (brightness >= 255 || brightness <= 0) fadeDir = -fadeDir;
-#if defined(ESP8266)
+#if !defined(ESP32) || !defined(ESP_ARDUINO_VERSION_MAJOR) || ESP_ARDUINO_VERSION_MAJOR < 3
     analogWrite(LED_PIN, brightness);
 #else
     ledcWrite(LED_PIN, brightness);

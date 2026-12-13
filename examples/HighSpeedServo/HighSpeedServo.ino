@@ -20,7 +20,9 @@ void setup() {
         while (1) delay(1000);
     }
 
-    Serial.printf("High-speed servo attached at %d Hz\n", myServo.getFrequency());
+    Serial.print(F("High-speed servo attached at "));
+    Serial.print(myServo.getFrequency());
+    Serial.print(F(" Hz\n"));
     myServo.write(90);
     delay(500);
 }

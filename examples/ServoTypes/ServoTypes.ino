@@ -33,9 +33,15 @@ void setup() {
     servo90.attach(pin3, minUs3, maxUs3, 90);  // Custom 90° range
     
     Serial.println("Servo Ranges Demo");
-    Serial.printf("Servo 1: %d° max\n", servo180.getMaxAngle());
-    Serial.printf("Servo 2: %d° max\n", servo270.getMaxAngle());
-    Serial.printf("Servo 3: %d° max\n", servo90.getMaxAngle());
+    Serial.print(F("Servo 1: "));
+    Serial.print(servo180.getMaxAngle());
+    Serial.print(F("° max\n"));
+    Serial.print(F("Servo 2: "));
+    Serial.print(servo270.getMaxAngle());
+    Serial.print(F("° max\n"));
+    Serial.print(F("Servo 3: "));
+    Serial.print(servo90.getMaxAngle());
+    Serial.print(F("° max\n"));
 }
 
 void loop() {
@@ -49,11 +55,15 @@ void loop() {
 
 // Sweep servo from start to end angle, then back
 void sweepServo(RoboServo &servo, const char* name, int start, int end, int step) {
-    Serial.printf("\n%s servo sweep:\n", name);
+    Serial.print(F("\n"));
+    Serial.print(name);
+    Serial.print(F(" servo sweep:\n"));
     
     for (int pos = start; pos <= end; pos += step) {
         servo.write(pos);
-        Serial.printf("  %d°\n", pos);
+        Serial.print(F("  "));
+        Serial.print(pos);
+        Serial.print(F("°\n"));
         delay(400);
     }
     for (int pos = end; pos >= start; pos -= step) {

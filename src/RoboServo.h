@@ -55,7 +55,7 @@
     #define ROBOSERVO_PWM_RESOLUTION 10
 #elif defined(ROBOSERVO_PLATFORM_STM32)
     #define ROBOSERVO_MAX_SERVOS 6
-    #define ROBOSERVO_PWM_RESOLUTION 10
+    #define ROBOSERVO_PWM_RESOLUTION 16
 #elif defined(ROBOSERVO_PLATFORM_AVR)
     #if defined(__AVR_ATmega2560__) || defined(__AVR_ATmega1280__)
         #define ROBOSERVO_MAX_SERVOS 12

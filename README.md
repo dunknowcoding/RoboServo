@@ -508,3 +508,22 @@ MIT License — see [LICENSE](LICENSE) for details.
 <p align="center">
   <sub>v1.2.0 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
 </p>
+
+### STM32duino and Zephyr timing
+
+Use STMicroelectronics:stm32 3.1.0 with `bash extras/verify-stm32.sh`.
+The STM32 backend uses HardwareTimer, PinMap_TIM and per-channel compare
+formats. A second channel on the same timer must use the same frequency.
+An occupied timer or channel returns an invalid attachment. Avoid reassigning
+the same timer with analogWrite, tone or another library while attached.
+On Blue Pill F103C8 test PA8 (TIM1_CH1) at 50 Hz with 1000, 1500 and 2000 us
+pulses. Verify independent motor PWM on a separate timer and reattach after detach.
+
+The UNO Q counter backend accepts 50 Hz. Zephyr boards without that counter
+can use the core PWM device-tree mapping when present (VENTUNO Q, core 1.1.0).
+Select a PWM-capable pin. Confirm the waveform on the physical board.
+
+For the [Adafruit PCA9685 carrier](https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts),
+use SDA/SCL on the selected Wire bus. VCC supplies logic and V+ is the servo
+rail. Connect a common GND, check OE and address straps (default 0x40).
+Do not power motors from the MCU logic supply.
