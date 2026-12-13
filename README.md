@@ -514,10 +514,22 @@ MIT License — see [LICENSE](LICENSE) for details.
 Use STMicroelectronics:stm32 3.1.0 with `bash extras/verify-stm32.sh`.
 The STM32 backend uses HardwareTimer, PinMap_TIM and per-channel compare
 formats. A second channel on the same timer must use the same frequency.
-An occupied timer or channel returns an invalid attachment. Avoid reassigning
+An occupied timer or channel returns an invalid attachment. If another
+RoboServo or RoboMotor output shares the timer, `setFrequency()` leaves the
+original frequency and PWM unchanged; use `getFrequency()` to verify a change.
+A successful change preserves the servo pulse or motor raw duty and restarts
+the timer cycle. Avoid reassigning
 the same timer with analogWrite, tone or another library while attached.
 On Blue Pill F103C8 test PA8 (TIM1_CH1) at 50 Hz with 1000, 1500 and 2000 us
 pulses. In ServoAndMotor, PA6 uses TIM3_CH1 on Blue Pill. Check the variant pin map on other boards. Test unloaded with a logic analyzer first, then verify detach and reattach.
+
+Run `bash tests/stm32-frequency-host.sh` for the mocked STM32 timer
+regression. For a physical check, open
+`extras/stm32_frequency_check/stm32_frequency_check.ino` on NUCLEO-F446RE
+and monitor PA8, PA9 and PA6 with a logic analyzer and no actuators. The
+rejected change should leave PA8/PA9 at 50 Hz, then PA8 alone should change
+to 60 Hz while PA6 stays at 20 kHz. Verify the pulse widths and duty cycle
+as well as the serial result.
 
 The UNO Q counter backend accepts 50 Hz. Zephyr boards without that counter
 can use the core PWM device-tree mapping when present (VENTUNO Q, core 1.1.0).

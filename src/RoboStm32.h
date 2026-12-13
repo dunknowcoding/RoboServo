@@ -60,6 +60,22 @@ bool stmAttach(int pin, int frequency, uint8_t resolution) {
     return true;
 }
 
+bool stmRetune(int pin, int frequency, uint32_t duty) {
+    auto* out = stmOutput(pin);
+    if (!out || frequency <= 0) return false;
+    if (out->frequency == uint32_t(frequency)) return true;
+    // A shared period cannot be changed without affecting the other output.
+    // Check before touching the timer or the caller's reported frequency.
+    for (const auto& other : outputs)
+        if (&other != out && other.timer == out->timer) return false;
+
+    out->timer->setOverflow(frequency, HERTZ_FORMAT);
+    out->timer->setCaptureCompare(out->channel, duty, out->format);
+    out->timer->refresh();
+    out->frequency = uint32_t(frequency);
+    return true;
+}
+
 void stmDetach(int pin) {
     auto* out = stmOutput(pin);
     if (!out) return;

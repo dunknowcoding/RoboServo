@@ -193,6 +193,12 @@ bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, Ro
 #endif
 }
 
+#if defined(ROBOSERVO_PLATFORM_STM32)
+bool retuneStm32Pin(int pin, int frequency, uint32_t duty) {
+    return stmRetune(pin, frequency, duty);
+}
+#endif
+
 void detachPin(int pin, uint8_t hwChannel, RoboPwmDomain domain) {
 #if defined(ROBOSERVO_PLATFORM_STM32)
     (void)hwChannel; (void)domain;

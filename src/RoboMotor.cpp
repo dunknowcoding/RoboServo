@@ -183,6 +183,10 @@ void RoboMotor::setFrequency(int frequency) {
     else if (frequency > ROBOMOTOR_MAX_FREQUENCY) frequency = ROBOMOTOR_MAX_FREQUENCY;
     if (frequency == _frequency) return;
 
+#if defined(ROBOMOTOR_PLATFORM_STM32)
+    if (_attached && !RoboPwmBackend::retuneStm32Pin(_pin, frequency, _currentDuty)) return;
+    _frequency = frequency;
+#else
     _frequency = frequency;
     if (_attached) {
         int savedPin = _pin;
@@ -194,6 +198,7 @@ void RoboMotor::setFrequency(int frequency) {
             write(savedPercent);
         }
     }
+#endif
 #endif
 }
 

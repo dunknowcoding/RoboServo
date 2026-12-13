@@ -273,6 +273,14 @@ void RoboServo::setFrequency(int frequency) {
     frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
     if (frequency == _frequency) return;
 
+#if defined(ROBOSERVO_PLATFORM_STM32)
+    if (_attached) {
+        const uint32_t duty = RoboPwmBackend::microsecondsToTicks(
+            _currentPulseUs, frequency, ROBOSERVO_PWM_RESOLUTION);
+        if (!RoboPwmBackend::retuneStm32Pin(_pin, frequency, duty)) return;
+    }
+    _frequency = frequency;
+#else
     _frequency = frequency;
     if (_attached) {
         int savedPin = _pin;
@@ -286,6 +294,7 @@ void RoboServo::setFrequency(int frequency) {
             writeMicroseconds(savedPulse);
         }
     }
+#endif
 }
 
 int RoboServo::getFrequency() const { return _frequency; }

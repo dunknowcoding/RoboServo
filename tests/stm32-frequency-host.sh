@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo="${1:-.}"
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+cat >"$d/Arduino.h" <<'CPP'
+#pragma once
+#include <cstddef>
+#include <cstdint>
+constexpr int INPUT=0;
+using PinName=unsigned;
+inline bool digitalPinHasPWM(int p) { return p >= 6 && p <= 9; }
+inline PinName digitalPinToPinName(int p) { return static_cast<unsigned>(p); }
+inline unsigned pinModeCalls[16]{};
+inline void pinMode(int p,int) { ++pinModeCalls[p]; }
+CPP
+cat >"$d/HardwareTimer.h" <<'CPP'
+#pragma once
+#include "Arduino.h"
+enum TimerCompareFormat_t : unsigned {};
+enum { HERTZ_FORMAT, TIMER_OUTPUT_COMPARE_PWM1 };
+constexpr unsigned TIMER_CHANNELS=4, TIMER_NUM=2;
+struct TIM_TypeDef{ unsigned freq=0, duty[5]{}, writes=0; bool active[5]{}; };
+inline TIM_TypeDef timers[2];
+inline int PinMap_TIM;
+inline void* pinmap_peripheral(PinName p,int) { return &timers[p>=8 ? 0 : 1]; }
+inline unsigned pinmap_function(PinName p,int) { return p%2+1; }
+#define STM_PIN_CHANNEL(x) (x)
+inline unsigned get_timer_index(TIM_TypeDef* t){return static_cast<unsigned>(t-timers);}
+inline void* HardwareTimer_Handle[TIMER_NUM]{};
+class HardwareTimer{
+    TIM_TypeDef* t;
+public:
+    explicit HardwareTimer(TIM_TypeDef* v):t(v){HardwareTimer_Handle[get_timer_index(t)]=this;}
+    ~HardwareTimer(){HardwareTimer_Handle[get_timer_index(t)]=nullptr;}
+    void setOverflow(uint32_t f,int){t->freq=f; ++t->writes;}
+    void setMode(uint32_t,int,PinName){++t->writes;}
+    void setCaptureCompare(uint32_t ch,uint32_t d,TimerCompareFormat_t){t->duty[ch]=d; ++t->writes;}
+    void resumeChannel(uint32_t ch){t->active[ch]=true; ++t->writes;}
+    void pauseChannel(uint32_t ch){t->active[ch]=false; ++t->writes;}
+    void pause(){++t->writes;}
+    void refresh(){++t->writes;}
+};
+CPP
+cat >"$d/test.cpp" <<'CPP'
+#include "RoboServo.h"
+#include "RoboMotor.h"
+#include "HardwareTimer.h"
+#include <cassert>
+
+int main() {
+    // F446RE port-A model: PA8/TIM1_CH1, PA9/TIM1_CH2,
+    // PA6/TIM3_CH1 and PA7/TIM3_CH2.
+    RoboServo a,b;
+    RoboMotor m,n;
+    assert(a.attach(8,500,2500,270)!=ROBOSERVO_INVALID_SERVO);
+    assert(b.attach(9)!=ROBOSERVO_INVALID_SERVO);
+    assert(m.attach(6,20000)!=ROBOMOTOR_INVALID);
+    assert(n.attach(7,20000)!=ROBOMOTOR_INVALID);
+    a.writeMicroseconds(1500);
+    b.writeMicroseconds(1000);
+    m.writeRaw(517);
+    n.writeRaw(270);
+    const auto ch=a.getChannel();
+    const auto oldDuty=timers[0].duty[1];
+    const auto peerDuty=timers[0].duty[2];
+    const auto writes0=timers[0].writes, writes1=timers[1].writes;
+    a.setFrequency(60);
+    m.setFrequency(21000);
+    assert(a.attached() && a.getFrequency()==50 && a.getChannel()==ch);
+    assert(a.getMaxAngle()==270 && a.readMicroseconds()==1500);
+    assert(b.attached() && b.getFrequency()==50 && b.readMicroseconds()==1000);
+    assert(m.attached() && m.getFrequency()==20000 && m.readRaw()==517);
+    assert(timers[0].active[1] && timers[0].active[2] && timers[0].freq==50);
+    assert(timers[0].duty[1]==oldDuty && timers[0].duty[2]==peerDuty);
+    assert(timers[1].active[1] && timers[1].active[2] && timers[1].freq==20000);
+    assert(timers[1].duty[1]==517 && timers[1].duty[2]==270);
+    assert(timers[0].writes==writes0 && timers[1].writes==writes1);
+    assert(pinModeCalls[8]==0 && pinModeCalls[6]==0);
+
+    b.detach();
+    a.setFrequency(60);
+    assert(a.attached() && a.getFrequency()==60 && a.getChannel()==ch);
+    assert(a.getMaxAngle()==270 && a.readMicroseconds()==1500);
+    assert(timers[0].active[1] && timers[0].freq==60);
+    assert(timers[0].duty[1]==RoboPwmBackend::microsecondsToTicks(1500,60,ROBOSERVO_PWM_RESOLUTION));
+    assert(timers[1].writes==writes1);
+    assert(pinModeCalls[8]==0);
+    assert(b.attach(9,500,2500,SERVO_TYPE_180,50)==ROBOSERVO_INVALID_SERVO);
+    assert(b.attach(9,500,2500,SERVO_TYPE_180,60)!=ROBOSERVO_INVALID_SERVO);
+
+    n.detach();
+    const auto after0=timers[0].writes;
+    m.setFrequency(21000);
+    assert(m.attached() && m.getFrequency()==21000 && m.readRaw()==517);
+    assert(timers[1].active[1] && timers[1].freq==21000 && timers[1].duty[1]==517);
+    assert(timers[0].writes==after0);
+    assert(pinModeCalls[6]==0);
+}
+CPP
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -DARDUINO_ARCH_STM32 -I"$d" -I"$repo/src" \
+    "$d/test.cpp" "$repo/src/RoboServo.cpp" "$repo/src/RoboMotor.cpp" "$repo/src/RoboPwmBackend.cpp" -o "$d/test"
+"$d/test"
+echo "STM32 shared-timer frequency rejection/retune host test passed"
+
