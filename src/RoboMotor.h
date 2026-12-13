@@ -3,7 +3,7 @@
  * @brief High-frequency PWM motor control for ESP32 family and ESP8266
  *
  * @author dunknowcoding
- * @version 1.2.0
+ * @version 1.3.0
  * @license MIT
  *
  * Supported boards: ESP32 family, ESP8266, ArduinoNRF (nRF52), Adafruit/nRF52 DK,
