@@ -190,6 +190,7 @@ private:
     TwoWire *_wire;
     uint8_t _address;
     uint16_t _frequency;
+    uint16_t _divider;
     bool _attached;
     bool write8(uint8_t reg, uint8_t value);
     bool read8(uint8_t reg, uint8_t &value);

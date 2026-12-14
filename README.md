@@ -4,7 +4,7 @@
     <strong>A lightweight servo control library for ESP32, ESP8266, nRF52/nRF53, RP2040, STM32, AVR, UNO R4, UNO Q, and Mbed</strong>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.3.0-blue?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/version-1.4.0-blue?style=flat-square" alt="Version">
     <img src="https://img.shields.io/badge/ESP32-supported-blue?style=flat-square" alt="ESP32">
     <img src="https://img.shields.io/badge/ESP32--S2/S3-supported-blue?style=flat-square" alt="ESP32-S2/S3">
     <img src="https://img.shields.io/badge/ESP32--C3/C6/H2-supported-blue?style=flat-square" alt="ESP32-C3/C6/H2">
@@ -92,7 +92,7 @@ Select an **ESP32**, **ESP8266**, **nRF52**, **RP2040**, **STM32**, or **AVR** b
 
 **PlatformIO:**
 ```ini
-lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.3.0
+lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.4.0
 ```
 
 ### Basic Example
@@ -506,7 +506,7 @@ MIT License — see [LICENSE](LICENSE) for details.
   Made with ❤️ for the embedded robotics community
 </p>
 <p align="center">
-  <sub>v1.3.0 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
+  <sub>v1.4.0 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
 </p>
 
 ### STM32duino and Zephyr timing
@@ -542,3 +542,40 @@ For the [Adafruit PCA9685 carrier](https://learn.adafruit.com/16-channel-pwm-ser
 use SDA/SCL on the selected Wire bus. VCC supplies logic and V+ is the servo
 rail. Connect a common GND, check OE and address straps (default 0x40).
 Do not power motors from the MCU logic supply.
+
+### Nucleo header examples in 1.4.0
+
+Select the exact board in STM32duino 3.1.0. The examples below use the
+Arduino headers. The first output is also the BasicServo signal.
+
+| Board | MultipleServos signals in order | ServoAndMotor at 50 Hz and 20 kHz |
+|---|---|---|
+| NUCLEO-F303RE | D7 PA8 TIM1/1, D8 PA9 TIM1/2, D5 PB4 TIM3/1, D9 PC7 TIM3/2 | D7 and D5 |
+| NUCLEO-G071RB | D7 PA8 TIM1/1, D8 PA9 TIM1/2, D5 PB4 TIM3/1, D9 PC7 TIM2/4 | D7 and D5 |
+| NUCLEO-F767ZI | D6 PE9 TIM1/1, D5 PE11 TIM1/2, D3 PE13 TIM1/3, D9 PD15 TIM4/4 | D6 and D9 |
+
+The numbers after TIM identify the timer and channel. See the per-board
+variant headers and PeripheralPins.c in the [official BSP](https://github.com/stm32duino/Arduino_Core_STM32/tree/3.1.0/variants).
+Run `bash extras/verify-nucleo.sh` to compile these examples. Use a logic
+analyzer first, with no actuators attached. Check both periods and verify
+that changing one duty cycle leaves the other channel's period unchanged.
+Compilation does not establish pin availability on a modified board.
+
+### PCA9685 signal checks
+
+For the [Adafruit 815 breakout](https://www.adafruit.com/product/815)
+with unbridged address pads, the default address is 0x40. Match VCC to
+the controller's logic level. The I2C pull-ups use VCC. V+ is a separate
+servo supply rail. With V+ disconnected, use the board's default Wire
+pins and common ground to probe channel 0 in Pca9685Servos. Confirm the
+[pin labels](https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts)
+on the actual breakout before connecting it.
+
+The driver assumes the nominal internal 25 MHz oscillator. Pulse conversion
+uses the selected prescaler, rounds to ticks and saturates at 4095 ticks.
+Zero microseconds or `writeTicks(channel, 0, 0)` selects full OFF. Equal
+nonzero counts are rejected. See [NXP PCA9685 sections 7.3.3–7.3.5](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf).
+After a failed clock reconfiguration, call begin() again before sending
+pulses. A failed bus transaction cannot guarantee that a physical output
+has stopped. Verify the 1, 1.5 and 2 ms signals and full OFF with an
+oscilloscope. Actual oscillator tolerance still applies.

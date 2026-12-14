@@ -455,31 +455,39 @@ void RoboL293DShield::releaseAll()
 }
 
 RoboPca9685::RoboPca9685()
-    : _wire(0), _address(0x40), _frequency(50), _attached(false)
+    : _wire(0), _address(0x40), _frequency(50), _divider(0), _attached(false)
 {}
 
 bool RoboPca9685::write8(uint8_t reg, uint8_t value)
 {
     _wire->beginTransmission(_address);
-    _wire->write(reg); _wire->write(value);
-    return _wire->endTransmission() == 0;
+    const bool queued = _wire->write(reg) == 1 && _wire->write(value) == 1;
+    return _wire->endTransmission() == 0 && queued;
 }
 
 bool RoboPca9685::read8(uint8_t reg, uint8_t &value)
 {
-    _wire->beginTransmission(_address); _wire->write(reg);
+    _wire->beginTransmission(_address);
+    if (_wire->write(reg) != 1) {
+        _wire->endTransmission();
+        return false;
+    }
     if (_wire->endTransmission(false) != 0) return false;
     if (_wire->requestFrom((int)_address, 1) != 1) return false;
-    value = _wire->read();
+    const int data = _wire->read();
+    if (data < 0) return false;
+    value = (uint8_t)data;
     return true;
 }
 
 bool RoboPca9685::begin(TwoWire &wire, uint8_t address)
 {
+    _attached = false;
     if (address < 0x40 || address > 0x7F) return false;
     _wire = &wire; _address = address; _wire->begin();
     _attached = write8(0x00, 0x20);
-    return _attached && setFrequency(50);
+    _attached = _attached && setFrequency(50);
+    return _attached;
 }
 
 bool RoboPca9685::setFrequency(uint16_t hz)
@@ -493,11 +501,16 @@ bool RoboPca9685::setFrequency(uint16_t hz)
     rounded = (25000000UL + divisor / 2UL) / divisor;
     if (rounded < 4UL || rounded > 256UL) return false;
     prescale = (uint8_t)(rounded - 1UL);
+    // A failed sleep/prescale/wake sequence leaves the clock uncertain.
+    // Require a successful begin() before accepting any more pulse writes.
+    _attached = false;
     if (!write8(0x00, (uint8_t)((oldMode & 0x7Fu) | 0x10u))) return false;
     if (!write8(0xFE, prescale)) return false;
     if (!write8(0x00, oldMode)) return false;
     delayMicroseconds(500);
     if (!write8(0x00, (uint8_t)(oldMode | 0xA0u))) return false;
+    _divider = (uint16_t)rounded;
+    _attached = true;
     _frequency = hz;
     return true;
 }
@@ -507,31 +520,32 @@ bool RoboPca9685::writeTicks(uint8_t channel, uint16_t onTick, uint16_t offTick)
     uint8_t reg;
     if (!_attached || channel >= 16 || onTick > 4095 || offTick > 4095) return false;
     reg = (uint8_t)(0x06 + channel * 4u);
-    _wire->beginTransmission(_address); _wire->write(reg);
-    _wire->write((uint8_t)onTick); _wire->write((uint8_t)(onTick >> 8));
-    _wire->write((uint8_t)offTick); _wire->write((uint8_t)(offTick >> 8));
-    return _wire->endTransmission() == 0;
+    // NXP PCA9685 section 7.3.3. Use full OFF for a zero-width pulse.
+    if (onTick == offTick && onTick != 0) return false;
+    const uint8_t offHigh = onTick == offTick ? 0x10 : (uint8_t)(offTick >> 8);
+    _wire->beginTransmission(_address);
+    const bool queued = _wire->write(reg) == 1 &&
+        _wire->write((uint8_t)onTick) == 1 && _wire->write((uint8_t)(onTick >> 8)) == 1 &&
+        _wire->write((uint8_t)offTick) == 1 && _wire->write(offHigh) == 1;
+    return _wire->endTransmission() == 0 && queued;
 }
 
 bool RoboPca9685::writeMicroseconds(uint8_t channel, uint16_t pulseUs)
 {
     unsigned long ticks;
     if (!_attached || pulseUs > 25000u) return false;
-    ticks = (unsigned long)pulseUs * (unsigned long)_frequency * 4096UL / 1000000UL;
+    // Nominal 25 MHz oscillator, rounded to the actual PRE_SCALE divider.
+    // 25,000 us * 25 clocks/us fits even on 32-bit unsigned long targets.
+    ticks = (25UL * pulseUs + _divider / 2U) / _divider;
+    if (pulseUs && !ticks) ticks = 1;
     if (ticks > 4095UL) ticks = 4095UL;
     return writeTicks(channel, 0, (uint16_t)ticks);
 }
 
 void RoboPca9685::allOff()
 {
-    uint8_t channel;
-    if (!_attached) return;
-    for (channel = 0; channel < 16; ++channel) {
-        uint8_t reg = (uint8_t)(0x06 + channel * 4u);
-        _wire->beginTransmission(_address); _wire->write(reg);
-        _wire->write((uint8_t)0); _wire->write((uint8_t)0);
-        _wire->write((uint8_t)0); _wire->write((uint8_t)0x10);
-        _wire->endTransmission();
+    for (uint8_t channel = 0; channel < 16; ++channel) {
+        writeTicks(channel, 0, 0);
     }
 }
 

@@ -1,13 +1,21 @@
 /**
  * BasicServo.ino - Single servo control example
  * 
- * Wiring: Servo signal -> GPIO 13, VCC -> 5V, GND -> GND
+ * NUCLEO-F303RE/G071RB use D7. NUCLEO-F767ZI uses D6.
+ * Other boards use GPIO 13. Verify the pin and use a separate servo supply
+ * with common ground. Test the signal without a load first.
  */
 
 #include <RoboServo.h>
 
 RoboServo myServo;
+#if defined(ARDUINO_NUCLEO_F303RE) || defined(ARDUINO_NUCLEO_G071RB)
+const int SERVO_PIN = PA8;
+#elif defined(ARDUINO_NUCLEO_F767ZI)
+const int SERVO_PIN = PE9;
+#else
 const int SERVO_PIN = 13;
+#endif
 
 void setup() {
     Serial.begin(115200);

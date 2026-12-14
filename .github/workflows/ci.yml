@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash tests/stm32-frequency-host.sh
+      - run: bash tests/pca9685-host.sh
   driver-api-avr:
     runs-on: ubuntu-24.04
     steps:
@@ -40,3 +41,15 @@ jobs:
             arduino-cli compile --warnings all --library . \
               -b arduino:avr:uno "examples/$example"
           done
+
+  nucleo-examples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02
+      - name: Build STM32duino examples
+        run: |
+          index=https://raw.githubusercontent.com/stm32duino/BoardManagerFiles/main/package_stmicroelectronics_index.json
+          arduino-cli core update-index --additional-urls "$index"
+          arduino-cli core install STMicroelectronics:stm32@3.1.0 --additional-urls "$index"
+          bash extras/verify-nucleo.sh

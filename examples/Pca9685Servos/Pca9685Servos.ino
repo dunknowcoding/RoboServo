@@ -6,14 +6,16 @@ void setup() {
   if (!servos.begin(Wire, 0x40)) {
     for (;;) { }
   }
-  servos.setFrequency(50);
+  // begin() already selected 50 Hz.
 }
 
 void loop() {
-  servos.writeMicroseconds(0, 500);
-  delay(500);
-  servos.writeMicroseconds(0, 1500);
-  delay(500);
-  servos.writeMicroseconds(0, 2500);
-  delay(500);
+  const uint16_t pulses[] = {1000, 1500, 2000};
+  for (uint16_t pulse : pulses) {
+    if (!servos.writeMicroseconds(0, pulse)) {
+      servos.allOff();
+      for (;;) { }
+    }
+    delay(500);
+  }
 }
