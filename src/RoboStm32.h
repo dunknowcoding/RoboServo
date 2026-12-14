@@ -23,7 +23,9 @@ StmOutput* stmOutput(int pin) {
     return nullptr;
 }
 
-bool stmAttach(int pin, int frequency, uint8_t resolution) {
+void stmDetach(int pin, HardwareTimer* keep = nullptr);
+
+bool stmAttach(int pin, int frequency, uint8_t resolution, StmOutput* previous = nullptr) {
     if (pin < 0 || !digitalPinHasPWM(pin) || frequency <= 0 ||
         resolution == 0 || resolution > 16) return false;
     const PinName pad = digitalPinToPinName(pin);
@@ -38,11 +40,16 @@ bool stmAttach(int pin, int frequency, uint8_t resolution) {
             freeSlot = &out;
             continue;
         }
+        if (&out == previous) continue;
         // Also reject a second alternate-function alias for the same pad.
         if ((digitalPinToPinName(out.pin) & 0xffU) == (pad & 0xffU)) return false;
         if (out.instance != tim) continue;
         if (out.channel == channel || out.frequency != uint32_t(frequency)) return false;
         timer = out.timer;
+    }
+    if (previous) {
+        freeSlot = previous;
+        if (previous->instance == tim) timer = previous->timer;
     }
     if (!freeSlot) return false;
     if (!timer) {
@@ -51,6 +58,16 @@ bool stmAttach(int pin, int frequency, uint8_t resolution) {
         timer = new (std::nothrow) HardwareTimer(tim);
         if (!timer) return false;
         timer->setOverflow(frequency, HERTZ_FORMAT);
+    }
+    // All fallible checks and allocation precede the handover. Reuse the
+    // old timer when moving between its channels, even for the last owner.
+    if (previous) {
+        const bool retune = previous->timer == timer && previous->frequency != uint32_t(frequency);
+        stmDetach(previous->pin, timer);
+        if (retune) {
+            timer->setOverflow(frequency, HERTZ_FORMAT);
+            timer->refresh();
+        }
     }
     const auto format = static_cast<TimerCompareFormat_t>(resolution);
     timer->setMode(channel, TIMER_OUTPUT_COMPARE_PWM1, pad);
@@ -76,13 +93,14 @@ bool stmRetune(int pin, int frequency, uint32_t duty) {
     return true;
 }
 
-void stmDetach(int pin) {
+void stmDetach(int pin, HardwareTimer* keep) {
     auto* out = stmOutput(pin);
     if (!out) return;
     auto* timer = out->timer;
     timer->pauseChannel(out->channel);
     pinMode(pin, INPUT);
     *out = {};
+    if (timer == keep) return;
     for (const auto& other : outputs) if (other.timer == timer) return;
     timer->pause();
     delete timer;

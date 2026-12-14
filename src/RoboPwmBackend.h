@@ -52,6 +52,7 @@ namespace RoboPwmBackend {
     bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, RoboPwmDomain domain);
 
 #if defined(ARDUINO_ARCH_STM32)
+    bool moveStm32Pin(int oldPin, int pin, int frequency, uint8_t resolution);
     /** Retune an attached pin without detaching; false if its timer is shared. */
     bool retuneStm32Pin(int pin, int frequency, uint32_t duty);
 #endif

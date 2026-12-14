@@ -194,6 +194,14 @@ bool attachPin(int pin, uint8_t hwChannel, int frequency, uint8_t resolution, Ro
 }
 
 #if defined(ROBOSERVO_PLATFORM_STM32)
+bool moveStm32Pin(int oldPin, int pin, int frequency, uint8_t resolution) {
+    auto* previous = stmOutput(oldPin);
+    if (!previous || isPinInUse(pin) || !stmAttach(pin, frequency, resolution, previous)) return false;
+    markPinFree(oldPin);
+    markPinUsed(pin);
+    return true;
+}
+
 bool retuneStm32Pin(int pin, int frequency, uint32_t duty) {
     return stmRetune(pin, frequency, duty);
 }

@@ -9,7 +9,7 @@ cat >"$d/Arduino.h" <<'CPP'
 #include <cstdint>
 constexpr int INPUT=0;
 using PinName=unsigned;
-inline bool digitalPinHasPWM(int p) { return p >= 6 && p <= 9; }
+inline bool digitalPinHasPWM(int p) { return p >= 6 && p <= 11; }
 inline PinName digitalPinToPinName(int p) { return static_cast<unsigned>(p); }
 inline unsigned pinModeCalls[16]{};
 inline void pinMode(int p,int) { ++pinModeCalls[p]; }
@@ -24,7 +24,7 @@ struct TIM_TypeDef{ unsigned freq=0, duty[5]{}, writes=0; bool active[5]{}; };
 inline TIM_TypeDef timers[2];
 inline int PinMap_TIM;
 inline void* pinmap_peripheral(PinName p,int) { return &timers[p>=8 ? 0 : 1]; }
-inline unsigned pinmap_function(PinName p,int) { return p%2+1; }
+inline unsigned pinmap_function(PinName p,int) { return p==11 ? 3 : p%2+1; }
 #define STM_PIN_CHANNEL(x) (x)
 inline unsigned get_timer_index(TIM_TypeDef* t){return static_cast<unsigned>(t-timers);}
 inline void* HardwareTimer_Handle[TIMER_NUM]{};
@@ -49,6 +49,62 @@ cat >"$d/test.cpp" <<'CPP'
 #include <cassert>
 
 int main() {
+    // Moving a live output must not drop its original signal on rejection.
+    // Pin 10 aliases TIM1_CH1 on another pad. Pin 11 is a spare TIM1_CH3.
+    {
+        RoboServo a,b;
+        RoboMotor m;
+        const auto slot = a.attach(8,500,2500,270);
+        assert(slot != ROBOSERVO_INVALID_SERVO);
+        assert(b.attach(9) != ROBOSERVO_INVALID_SERVO);
+        const auto motorSlot = m.attach(6,20000);
+        assert(motorSlot != ROBOMOTOR_INVALID);
+        a.writeMicroseconds(1320);
+        b.writeMicroseconds(1720);
+        m.writeRaw(423);
+        const auto duty = timers[0].duty[1], peer = timers[0].duty[2];
+        const auto w0 = timers[0].writes, w1 = timers[1].writes;
+        assert(a.attach(7) == ROBOSERVO_INVALID_SERVO); // incompatible TIM3 period
+        assert(a.attached() && a.getPin()==8 && a.getChannel()==slot);
+        assert(a.attach(9) == ROBOSERVO_INVALID_SERVO);
+        assert(a.attach(-1) == ROBOSERVO_INVALID_SERVO);
+        assert(a.attach(11,600,2400,SERVO_TYPE_180,60)==ROBOSERVO_INVALID_SERVO);
+        assert(b.attach(10)==ROBOSERVO_INVALID_SERVO); // occupied TIM1_CH1
+        assert(m.attach(11,21000,12)==ROBOMOTOR_INVALID);
+        assert(m.attached() && m.getPin()==6 && m.readRaw()==423 && m.getFrequency()==20000);
+        assert(m.getResolution()==ROBOMOTOR_PWM_RESOLUTION);
+        assert(a.getMaxAngle()==270 && a.getMinPulse()==500 && a.readMicroseconds()==1320);
+        assert(b.getPin()==9 && b.readMicroseconds()==1720);
+        assert(timers[0].writes==w0 && timers[1].writes==w1);
+        assert(timers[0].duty[1]==duty && timers[0].duty[2]==peer);
+        assert(timers[1].active[1] && timers[1].duty[1]==423);
+        assert(RoboServo::getAttachedCount()==2 && RoboMotor::getAttachedCount()==1);
+        assert(a.attach(11)==slot); // same timer, another free channel
+        assert(!timers[0].active[1] && timers[0].active[3]);
+        assert(timers[0].active[2] && timers[0].duty[2]==peer);
+        assert(!RoboPwmBackend::isPinInUse(8) && RoboPwmBackend::isPinInUse(11));
+        a.release();
+        assert(a.attach(7)==ROBOSERVO_INVALID_SERVO && timers[0].duty[3]==0);
+        assert(m.attach(7,21000)==motorSlot);
+        assert(!timers[1].active[1] && timers[1].active[2] && timers[1].freq==21000);
+        assert(m.readRaw()==0);
+        m.detach();
+        assert(!HardwareTimer_Handle[1]);
+        {
+            HardwareTimer foreign(&timers[1]);
+            assert(a.attach(6)==ROBOSERVO_INVALID_SERVO && a.getPin()==11);
+            assert(HardwareTimer_Handle[1]==&foreign && timers[0].active[3]);
+        }
+        assert(a.attach(6)==slot);
+        assert(timers[1].active[1] && !timers[0].active[3]);
+        assert(timers[0].active[2] && timers[0].duty[2]==peer);
+        b.detach();
+        assert(!HardwareTimer_Handle[0]);
+        assert(b.attach(8)!=ROBOSERVO_INVALID_SERVO);
+    }
+    assert(!HardwareTimer_Handle[0] && !HardwareTimer_Handle[1]);
+    assert(RoboServo::getAttachedCount()==0 && RoboMotor::getAttachedCount()==0);
+    for (auto& n : pinModeCalls) n=0;
     // F446RE port-A model: PA8/TIM1_CH1, PA9/TIM1_CH2,
     // PA6/TIM3_CH1 and PA7/TIM3_CH2.
     RoboServo a,b;

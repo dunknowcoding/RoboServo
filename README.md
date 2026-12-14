@@ -4,7 +4,7 @@
     <strong>A lightweight servo control library for ESP32, ESP8266, nRF52/nRF53, RP2040, STM32, AVR, UNO R4, UNO Q, and Mbed</strong>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.4.0-blue?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/version-1.4.1-blue?style=flat-square" alt="Version">
     <img src="https://img.shields.io/badge/ESP32-supported-blue?style=flat-square" alt="ESP32">
     <img src="https://img.shields.io/badge/ESP32--S2/S3-supported-blue?style=flat-square" alt="ESP32-S2/S3">
     <img src="https://img.shields.io/badge/ESP32--C3/C6/H2-supported-blue?style=flat-square" alt="ESP32-C3/C6/H2">
@@ -92,7 +92,7 @@ Select an **ESP32**, **ESP8266**, **nRF52**, **RP2040**, **STM32**, or **AVR** b
 
 **PlatformIO:**
 ```ini
-lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.4.0
+lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.4.1
 ```
 
 ### Basic Example
@@ -506,7 +506,7 @@ MIT License — see [LICENSE](LICENSE) for details.
   Made with ❤️ for the embedded robotics community
 </p>
 <p align="center">
-  <sub>v1.4.0 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
+  <sub>v1.4.1 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
 </p>
 
 ### STM32duino and Zephyr timing
@@ -579,3 +579,13 @@ After a failed clock reconfiguration, call begin() again before sending
 pulses. A failed bus transaction cannot guarantee that a physical output
 has stopped. Verify the 1, 1.5 and 2 ms signals and full OFF with an
 oscilloscope. Actual oscillator tolerance still applies.
+
+### Moving a live STM32 output in 1.4.1
+
+Check the return value of `attach()` before assuming the signal moved.
+For both RoboServo and RoboMotor, a rejected move to another pin leaves
+the original channel, frequency and duty in effect. Call `detach()`
+explicitly if the desired fallback is to disconnect the output. A successful
+move starts at the normal initial value (servo center or zero motor duty).
+Use `bash tests/stm32-frequency-host.sh` to check the software state.
+The fake timer cannot verify actual waveforms or transient behavior.

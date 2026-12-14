@@ -110,11 +110,10 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
 }
 
 uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType servoType, int frequency) {
-    // Detach if already attached to different pin
+    frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
     if (_attached) {
         if (_pin == pin) {
 #if defined(ROBOSERVO_PLATFORM_STM32)
-            frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
             setFrequency(frequency);
             if (_frequency != frequency) return ROBOSERVO_INVALID_SERVO;
 #endif
@@ -124,17 +123,23 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
             _maxAngle = (servoType == SERVO_TYPE_CUSTOM) ? _maxAngle : (int)servoType;
             return _channel;
         }
+#if defined(ROBOSERVO_PLATFORM_STM32)
+        if (!RoboPwmBackend::moveStm32Pin(_pin, pin, frequency, ROBOSERVO_PWM_RESOLUTION)) {
+            return ROBOSERVO_INVALID_SERVO;
+        }
+#else
         detach();
+#endif
     }
-    
-    if (pin < 0 || !isValidPwmPin(pin)) return ROBOSERVO_INVALID_SERVO;
-    if (RoboPwmBackend::isPinInUse(pin)) return ROBOSERVO_INVALID_SERVO;
-    
-    // Validate and store frequency
-    _frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
+
+    if (!_attached && (!RoboPwmBackend::isValidPwmPin(pin) || RoboPwmBackend::isPinInUse(pin))) {
+        return ROBOSERVO_INVALID_SERVO;
+    }
+
+    _frequency = frequency;
     
     initTimer();
-    _channel = allocateChannel();
+    if (!_attached) _channel = allocateChannel();
     if (_channel == ROBOSERVO_INVALID_SERVO) return ROBOSERVO_INVALID_SERVO;
     
     _pin = pin;
@@ -144,7 +149,7 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
     _maxAngle = (servoType == SERVO_TYPE_CUSTOM) ? _maxAngle : (int)servoType;
     
 #if defined(ROBOSERVO_USE_HW_BACKEND)
-    if (!RoboPwmBackend::attachPin(_pin, _channel, _frequency, ROBOSERVO_PWM_RESOLUTION, ROBOPWM_DOMAIN_SERVO)) {
+    if (!_attached && !RoboPwmBackend::attachPin(_pin, _channel, _frequency, ROBOSERVO_PWM_RESOLUTION, ROBOPWM_DOMAIN_SERVO)) {
         releaseChannel(_channel);
         _channel = ROBOSERVO_INVALID_SERVO;
         _pin = -1;

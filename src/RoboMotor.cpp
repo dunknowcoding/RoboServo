@@ -102,23 +102,30 @@ uint8_t RoboMotor::attach(int pin, int frequency, uint8_t resolution) {
 #endif
             return _slot;
         }
+#if defined(ROBOMOTOR_PLATFORM_STM32)
+        if (!RoboPwmBackend::moveStm32Pin(_pin, pin, frequency, resolution)) {
+            return ROBOMOTOR_INVALID;
+        }
+#else
         detach();
+#endif
     }
 
-    if (pin < 0 || !RoboPwmBackend::isValidPwmPin(pin)) return ROBOMOTOR_INVALID;
-    if (RoboPwmBackend::isPinInUse(pin)) return ROBOMOTOR_INVALID;
+    if (!_attached && (!RoboPwmBackend::isValidPwmPin(pin) || RoboPwmBackend::isPinInUse(pin))) {
+        return ROBOMOTOR_INVALID;
+    }
 
     _frequency = frequency;
 
     _resolution = resolution;
 
-    _slot = allocateSlot();
+    if (!_attached) _slot = allocateSlot();
     if (_slot == ROBOMOTOR_INVALID) return ROBOMOTOR_INVALID;
 
     _hwChannel = slotToHwChannel(_slot);
     _pin = pin;
 
-    if (!RoboPwmBackend::attachPin(_pin, _hwChannel, _frequency, _resolution, ROBOPWM_DOMAIN_MOTOR)) {
+    if (!_attached && !RoboPwmBackend::attachPin(_pin, _hwChannel, _frequency, _resolution, ROBOPWM_DOMAIN_MOTOR)) {
         releaseSlot(_slot);
         _slot = ROBOMOTOR_INVALID;
         _pin = -1;
