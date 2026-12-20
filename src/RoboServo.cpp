@@ -8,6 +8,9 @@
 
 #include "RoboServo.h"
 #include "RoboPwmBackend.h"
+#if defined(ROBOSERVO_PLATFORM_ZEPHYR)
+    #include "RoboZephyrBackend.h"
+#endif
 
 // =============================================================================
 // Platform-specific includes and variables
@@ -113,7 +116,7 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
     frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
     if (_attached) {
         if (_pin == pin) {
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
             setFrequency(frequency);
             if (_frequency != frequency) return ROBOSERVO_INVALID_SERVO;
 #endif
@@ -176,7 +179,7 @@ uint8_t RoboServo::attach(int pin, int minPulseUs, int maxPulseUs, RoboServoType
 #endif
     
     _attached = true;
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
     _released = false;
 #endif
     _currentPulseUs = ROBOSERVO_DEFAULT_CENTER_PULSE_US;
@@ -239,7 +242,7 @@ void RoboServo::writeMicroseconds(int pulseUs) {
     
     pulseUs = RoboServoUtils::constrainValue(pulseUs, _minPulseUs, _maxPulseUs);
     _currentPulseUs = pulseUs;
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
     _released = false;
 #endif
     uint32_t duty = microsecondsToTicks(pulseUs);
@@ -289,11 +292,15 @@ void RoboServo::setFrequency(int frequency) {
     frequency = RoboServoUtils::constrainValue(frequency, ROBOSERVO_MIN_FREQUENCY, ROBOSERVO_MAX_FREQUENCY);
     if (frequency == _frequency) return;
 
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
     if (_attached) {
         const uint32_t duty = _released ? 0 : RoboPwmBackend::microsecondsToTicks(
             _currentPulseUs, frequency, ROBOSERVO_PWM_RESOLUTION);
+#if defined(ROBOSERVO_PLATFORM_STM32)
         if (!RoboPwmBackend::retuneStm32Pin(_pin, frequency, duty)) return;
+#else
+        if (!RoboZephyrBackend::retuneChannel(_channel, frequency, duty)) return;
+#endif
     }
     _frequency = frequency;
 #else
@@ -322,7 +329,7 @@ void RoboServo::stop() {
 
 void RoboServo::release() {
     if (!_attached) return;
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
     _released = true;
 #endif
 #if defined(ROBOSERVO_USE_HW_BACKEND)

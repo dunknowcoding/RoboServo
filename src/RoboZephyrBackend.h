@@ -10,6 +10,7 @@ namespace RoboZephyrBackend {
     bool isSupported();
     bool isValidPin(int pin);
     bool attachChannel(uint8_t slot, int pin, int frequency, RoboPwmDomain domain);
+    bool retuneChannel(uint8_t slot, int frequency, uint32_t duty);
     void detachChannel(uint8_t slot);
     void writeDuty(uint8_t slot, uint32_t duty, int frequency, uint8_t resolution);
 }

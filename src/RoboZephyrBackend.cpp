@@ -169,6 +169,30 @@ bool attachChannel(uint8_t slot, int pin, int frequency, RoboPwmDomain domain) {
 #endif
 }
 
+bool retuneChannel(uint8_t slot, int frequency, uint32_t duty) {
+#if ROBO_DT_PWM
+    if (slot >= ROBOSERVO_MAX_SERVOS || !hwSlots[slot].spec ||
+        frequency < ROBOSERVO_MIN_FREQUENCY || frequency > ROBOSERVO_MAX_FREQUENCY) return false;
+    auto& hw = hwSlots[slot];
+    const uint32_t period = 1000000000U / uint32_t(frequency);
+    // Check the shared timer before touching either channel. Do not detach.
+    for (const auto& peer : hwSlots) {
+        if (&peer != &hw && peer.spec && peer.spec->dev == hw.spec->dev &&
+            peer.period != period) return false;
+    }
+    const uint32_t ns = uint64_t(period) * duty / ((1UL << ROBOSERVO_PWM_RESOLUTION) - 1);
+    if (pwm_set_dt(hw.spec, period, ns) != 0) return false;
+    hw.period = period;
+    return true;
+#else
+    // The counter backend has a fixed 20 ms frame.
+    (void)slot;
+    (void)frequency;
+    (void)duty;
+    return false;
+#endif
+}
+
 void detachChannel(uint8_t slot) {
 #if ROBO_DT_PWM
     if (slot >= ROBOSERVO_MAX_SERVOS || !hwSlots[slot].spec) return;

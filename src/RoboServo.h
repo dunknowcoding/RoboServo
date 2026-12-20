@@ -3,7 +3,7 @@
  * @brief Servo control library for ESP32 family and ESP8266
  * 
  * @author dunknowcoding
- * @version 1.4.1
+ * @version 1.4.2
  * @license MIT
  * 
  * Supported boards: ESP32 family, ESP8266, ArduinoNRF (nRF52/nRF53), Adafruit/Nordic DK,
@@ -236,7 +236,7 @@ private:
     int _maxAngle;
     int _frequency;
     bool _attached;
-#if defined(ROBOSERVO_PLATFORM_STM32)
+#if defined(ROBOSERVO_PLATFORM_STM32) || defined(ROBOSERVO_PLATFORM_ZEPHYR)
     bool _released = false;
 #endif
 

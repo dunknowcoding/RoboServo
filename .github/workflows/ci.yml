@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash tests/stm32-frequency-host.sh
+      - run: bash tests/zephyr-frequency-host.sh
       - run: bash tests/pca9685-host.sh
   driver-api-avr:
     runs-on: ubuntu-24.04

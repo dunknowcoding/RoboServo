@@ -2,7 +2,8 @@
  * BasicServo.ino - Single servo control example
  * 
  * NUCLEO-F303RE/G071RB use D7. NUCLEO-F767ZI uses D6.
- * Other boards use GPIO 13. Verify the pin and use a separate servo supply
+ * VENTUNO Q uses D5 (TIM3 CH2). Other boards use GPIO 13.
+ * Verify the pin and use a separate servo supply
  * with common ground. Test the signal without a load first.
  */
 
@@ -13,6 +14,8 @@ RoboServo myServo;
 const int SERVO_PIN = PA8;
 #elif defined(ARDUINO_NUCLEO_F767ZI)
 const int SERVO_PIN = PE9;
+#elif defined(ARDUINO_VENTUNO_Q)
+const int SERVO_PIN = 5;
 #else
 const int SERVO_PIN = 13;
 #endif

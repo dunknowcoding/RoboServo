@@ -4,7 +4,7 @@
     <strong>A lightweight servo control library for ESP32, ESP8266, nRF52/nRF53, RP2040, STM32, AVR, UNO R4, UNO Q, and Mbed</strong>
   </p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-1.4.1-blue?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/version-1.4.2-blue?style=flat-square" alt="Version">
     <img src="https://img.shields.io/badge/ESP32-supported-blue?style=flat-square" alt="ESP32">
     <img src="https://img.shields.io/badge/ESP32--S2/S3-supported-blue?style=flat-square" alt="ESP32-S2/S3">
     <img src="https://img.shields.io/badge/ESP32--C3/C6/H2-supported-blue?style=flat-square" alt="ESP32-C3/C6/H2">
@@ -92,7 +92,7 @@ Select an **ESP32**, **ESP8266**, **nRF52**, **RP2040**, **STM32**, or **AVR** b
 
 **PlatformIO:**
 ```ini
-lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.4.1
+lib_deps = https://github.com/dunknowcoding/RoboServo.git#v1.4.2
 ```
 
 ### Basic Example
@@ -506,7 +506,7 @@ MIT License — see [LICENSE](LICENSE) for details.
   Made with ❤️ for the embedded robotics community
 </p>
 <p align="center">
-  <sub>v1.4.1 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
+  <sub>v1.4.2 • Servos, motors, H-bridges, step/dir, four-wire steppers, and PCA9685</sub>
 </p>
 
 ### STM32duino and Zephyr timing
@@ -536,7 +536,22 @@ as well as the serial result.
 
 The UNO Q counter backend accepts 50 Hz. Zephyr boards without that counter
 can use the core PWM device-tree mapping when present (VENTUNO Q, core 1.1.0).
-Select a PWM-capable pin. Confirm the waveform on the physical board.
+On VENTUNO Q, BasicServo and PlatformSmoke use D5 (PB5, TIM3 CH2).
+D13 (PB13) is absent from the core PWM table. See the 1.1.0 board package
+under `variants/arduino_ventuno_q_stm32h5f5xx/` in the board overlay
+(`digital-pin-gpios`, `pwms` and `pwm-pin-gpios`).
+
+With D3 (PB1, TIM3 CH4) and D5 active at 50 Hz, calling
+`setFrequency(60)` on D3 leaves both outputs at 50 Hz. Check
+`getFrequency()` after a request. A conflicting same-pin `attach`
+returns `ROBOSERVO_INVALID_SERVO`. D9 (PB7, TIM4 CH2) can change
+independently. UNO Q keeps its fixed 50 Hz counter on a rejected request.
+
+Run `bash tests/zephyr-frequency-host.sh` for the simulated checks.
+Before connecting a load, verify the initial D5 waveform, then scope
+D3 and D5 together at distinct pulse widths across the rejected request.
+Check D9 at 60 Hz and retry D3 after detaching D5. Compilation and host
+tests do not establish electrical timing or the absence of glitches.
 
 For the [Adafruit PCA9685 carrier](https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts),
 use SDA/SCL on the selected Wire bus. VCC supplies logic and V+ is the servo
